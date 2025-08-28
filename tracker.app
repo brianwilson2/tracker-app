@@ -1,3 +1,10 @@
+import os
+
+# Ensure working copy database is used
+DB_FILE = "purchases.db"  # the DB your working forms already rely on
+if not os.path.exists(DB_FILE):
+    raise FileNotFoundError(f"Database {DB_FILE} not found. Cannot continue.")
+
 import sqlite3
 from datetime import datetime
 from kivy.app import App
