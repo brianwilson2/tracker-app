@@ -16,6 +16,8 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.button import Button
 from kivy.uix.checkbox import CheckBox
 from kivy.uix.spinner import Spinner
+from kivy.uix.scrollview import ScrollView
+
 
 DB = "purchases.db"
 
@@ -195,26 +197,66 @@ class AddOrderScreen(Screen):
 class ViewItemsScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.layout = BoxLayout(orientation="vertical", spacing=10, padding=10)
+        self.layout = BoxLayout(orientation='vertical')
+        self.scroll = ScrollView()
+        self.grid = GridLayout(cols=14, spacing=10, size_hint_y=None)  # 12 columns + 2 for buttons
+        self.grid.bind(minimum_height=self.grid.setter('height'))
+        self.scroll.add_widget(self.grid)
+        self.layout.add_widget(self.scroll)
+
+        btn_back = Button(text="Back to Menu", size_hint_y=None, height=50)
+        btn_back.bind(on_press=self.go_menu)
+        self.layout.add_widget(btn_back)
         self.add_widget(self.layout)
+
+    def on_pre_enter(self, *args):
         self.refresh_items()
 
     def refresh_items(self):
-        self.layout.clear_widgets()
-        conn = sqlite3.connect(DB)
+        self.grid.clear_widgets()
+        conn = sqlite3.connect(DB_FILE)
         c = conn.cursor()
-        c.execute("SELECT * FROM purchases")
+        c.execute("""
+            SELECT id, name, project, price, delivery_date, arrived, seller, 
+                   purchase_date, comments, item_ref, link, order_id 
+            FROM purchases
+        """)
         rows = c.fetchall()
         conn.close()
+
         for r in rows:
-            self.layout.add_widget(Label(text=f"{r[1]} | Project: {r[2]} | £{r[3]:.2f} | Delivery: {r[4]} | Arrived: {r[5]}"))
+            # Display all columns except id
+            for value in r[1:]:
+                self.grid.add_widget(Label(text=str(value), size_hint_y=None, height=40))
+            
+            # Add Modify/Delete buttons
+            btn_mod = Button(text="Modify", size_hint_y=None, height=40)
+            btn_mod.bind(on_press=self.named_modify_item(r[0]))
+            btn_del = Button(text="Delete", size_hint_y=None, height=40)
+            btn_del.bind(on_press=self.named_delete_item(r[0]))
+            self.grid.add_widget(btn_mod)
+            self.grid.add_widget(btn_del)
 
-        btn_back = Button(text="Back")
-        btn_back.bind(on_press=self.go_back)
-        self.layout.add_widget(btn_back)
+    def named_modify_item(self, item_id):
+        def _modify(instance):
+            print(f"Modify purchase {item_id} (Placeholder)")
+            # You can later replace this with actual modification logic
+        return _modify
 
-    def go_back(self, instance):
+    def named_delete_item(self, item_id):
+        def _delete(instance):
+            conn = sqlite3.connect(DB_FILE)
+            c = conn.cursor()
+            c.execute("DELETE FROM purchases WHERE id=?", (item_id,))
+            conn.commit()
+            conn.close()
+            self.refresh_items()
+        return _delete
+
+    def go_menu(self, instance):
         self.manager.current = "menu"
+
+
 
 # --- View Orders Screen ---
 class ViewOrdersScreen(Screen):
